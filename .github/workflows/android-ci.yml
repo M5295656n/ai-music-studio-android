@@ -92,7 +92,7 @@ jobs:
           fi
           CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$CERT_OUTPUT"
-          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')
           if [ -z "$FINGERPRINT" ]; then
             echo "Could not read APK signing certificate fingerprint"
             exit 1
