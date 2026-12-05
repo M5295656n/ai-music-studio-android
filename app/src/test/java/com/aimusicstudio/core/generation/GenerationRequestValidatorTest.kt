@@ -48,7 +48,7 @@ class GenerationRequestValidatorTest {
             prompt = "Джаз",
             mode = GenerationMode.INSTRUMENTAL,
             vocalStyle = VocalStyle.NONE,
-            tempoBpm = 300,
+            tempoBpm = 301,
             durationSeconds = 900
         )
 
