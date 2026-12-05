@@ -28,28 +28,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare stable APK signing key
+      - name: Prepare shared MOEX signing key
         id: signing
         shell: bash
         env:
-          SIGNING_KEY_BASE64: ${{ secrets.AI_MUSIC_STUDIO_SIGNING_KEY_BASE64 }}
-          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.AI_MUSIC_STUDIO_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.MOEX_SIGNING_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MOEX_SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOEX_SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MOEX_SIGNING_KEY_PASSWORD }}
+          CERT_SHA256: ${{ secrets.MOEX_SIGNING_CERT_SHA256 }}
         run: |
-          if [ -z "$SIGNING_KEY_BASE64" ] || [ -z "$SIGNING_KEYSTORE_PASSWORD" ]; then
-            echo "Signing secrets are not configured. Build/tests may run, but no APK will be published."
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$CERT_SHA256" ]; then
+            echo "Required shared signing secrets are missing. Build/tests may run, but no installable APK will be published."
             echo "SIGNING_READY=false" >> "$GITHUB_ENV"
           else
             SIGNING_DIR="$RUNNER_TEMP/ai-music-studio-signing"
             mkdir -p "$SIGNING_DIR"
-            KEYSTORE="$SIGNING_DIR/ai-music-studio-debug.jks"
-            printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE"
+            KEYSTORE="$SIGNING_DIR/shared-moex-signing.jks"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
             test -s "$KEYSTORE"
             echo "AI_MUSIC_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
-            echo "AI_MUSIC_KEYSTORE_PASSWORD=$SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "AI_MUSIC_KEY_ALIAS=ai-music-studio" >> "$GITHUB_ENV"
-            echo "AI_MUSIC_KEY_PASSWORD=$SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EXPECTED_SIGNING_SHA256=$(printf '%s' "$CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
             echo "SIGNING_READY=true" >> "$GITHUB_ENV"
-            echo "Stable signing key prepared from repository secrets."
+            echo "Shared signing keystore prepared."
           fi
 
       - name: Set up Android SDK
@@ -66,15 +71,9 @@ jobs:
         shell: bash
         run: |
           VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
-          if [ -z "$VERSION_CODE" ]; then
-            echo "Could not read versionCode"
-            exit 1
-          fi
+          test -n "$VERSION_CODE"
+          test "$VERSION_CODE" -ge 1
           echo "Configured versionCode: $VERSION_CODE"
-          if [ "$VERSION_CODE" -lt 1 ]; then
-            echo "versionCode must be positive"
-            exit 1
-          fi
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
@@ -82,45 +81,48 @@ jobs:
       - name: Verify versionCode inside APK
         shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           ANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -1)
-          if [ ! -f "$APK" ] || [ -z "$ANALYZER" ]; then
-            echo "APK or apkanalyzer not found"
-            exit 1
-          fi
+          test -f "$APK"
+          test -n "$ANALYZER"
           EXPECTED=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
           ACTUAL=$("$ANALYZER" manifest version-code "$APK")
           echo "Expected versionCode: $EXPECTED"
           echo "APK versionCode: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED"
 
-      - name: Verify stable debug signing certificate
+      - name: Verify shared MOEX signing certificate
         if: env.SIGNING_READY == 'true'
         shell: bash
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          if [ -z "$APKSIGNER" ]; then
-            echo "apksigner not found"
-            exit 1
-          fi
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
           CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$CERT_OUTPUT"
-          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
-          EXPECTED="fc26507e33e3b007d06da57f53810ab56e6e27c8de178f89d291c55509fdc6ce"
-          if [ "$FINGERPRINT" != "$EXPECTED" ]; then
-            echo "APK signing certificate does not match the pinned project key."
-            exit 1
-          fi
-          echo "Stable APK signing certificate verified."
+          ACTUAL=$(echo "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test -n "$ACTUAL"
+          test "$ACTUAL" = "$EXPECTED_SIGNING_SHA256"
+          echo "Shared MOEX signing certificate verified."
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
-      - name: Upload debug APK
+      - name: Upload signed debug APK
         if: env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ai-music-studio-debug-apk
+          name: ai-music-studio-debug-v1.0.4-code5
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload diagnostic APK (not for installation)
+        if: env.SIGNING_READY != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-music-studio-diagnostic-only
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
