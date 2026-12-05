@@ -564,11 +564,48 @@ private fun LibraryScreen(
 }
 
 @Composable
-private fun HistoryScreen(historyCount: Int) {
-    EmptyState(
-        title = if (historyCount == 0) "История пока пуста" else "Записи истории: $historyCount",
-        description = "История будет содержать реальные задания генерации, их статусы и ссылки на созданные аудиофайлы. Тестовые записи не добавляются."
-    )
+private fun HistoryScreen(historyCount: Int, tasks: List<GenerationTaskEntity>) {
+    if (tasks.isEmpty()) {
+        EmptyState(
+            title = if (historyCount == 0) "История пока пуста" else "Записи истории: $historyCount",
+            description = "Здесь будут отображаться сохранённые задания генерации. Новые демонстрационные записи не создаются."
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(tasks, key = { it.id }) { task ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF242132))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(task.prompt, fontWeight = FontWeight.SemiBold)
+                    Text(task.genre + " • " + task.mood + " • " + task.tempoBpm + " BPM", color = Color(0xFFB8B1C8), fontSize = 12.sp)
+                    Text(if (task.instrumental) "Инструментал" else "Песня • " + task.vocalStyle + " вокал", color = Color(0xFF92929E), fontSize = 12.sp)
+                    Text(generationTaskStatusLabel(task.status), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                    if (task.progressPercent > 0) Text("Последний прогресс: " + task.progressPercent + "%", color = Color(0xFFB8B1C8), fontSize = 12.sp)
+                    task.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                    task.outputFilePath?.let { path ->
+                        Text(if (File(path).isFile) "Аудиофайл сохранён" else "Файл результата не найден", color = Color(0xFF92929E), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun generationTaskStatusLabel(status: String): String = when (status) {
+    "QUEUED" -> "В очереди"
+    "PREPARING" -> "Подготовка"
+    "RUNNING" -> "Выполняется"
+    "SUCCEEDED", "COMPLETED" -> "Готово"
+    "FAILED" -> "Ошибка"
+    "CANCELLED" -> "Отменено"
+    "INTERRUPTED" -> "Прервано: приложение было закрыто"
+    else -> "Статус: " + status
 }
 
 @Composable
