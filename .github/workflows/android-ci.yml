@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build and test Android
@@ -23,6 +27,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Prepare Android signing directory
+        run: mkdir -p ~/.android
+
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/debug.keystore
+            ~/.android/debug.keystore.sha256
+          key: ai-music-studio-debug-signing-v1
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -65,6 +80,33 @@ jobs:
           echo "Expected versionCode: $EXPECTED"
           echo "APK versionCode: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED"
+
+      - name: Verify persistent debug signing certificate
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "apksigner not found"
+            exit 1
+          fi
+          CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+          echo "$CERT_OUTPUT"
+          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          if [ -z "$FINGERPRINT" ]; then
+            echo "Could not read APK signing certificate fingerprint"
+            exit 1
+          fi
+          if [ -f "$HOME/.android/debug.keystore.sha256" ]; then
+            EXPECTED=$(cat "$HOME/.android/debug.keystore.sha256")
+            if [ "$FINGERPRINT" != "$EXPECTED" ]; then
+              echo "Debug signing certificate changed unexpectedly"
+              exit 1
+            fi
+          else
+            echo "$FINGERPRINT" > "$HOME/.android/debug.keystore.sha256"
+            echo "Initialized persistent debug signing certificate fingerprint"
+          fi
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
