@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     name: Build and test Android
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -116,6 +116,9 @@ jobs:
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
+
+      - name: Compile Room migration instrumentation tests
+        run: gradle --no-daemon compileDebugAndroidTestKotlin
 
       - name: Upload signed debug APK
         if: env.SIGNING_READY == 'true'
