@@ -120,7 +120,6 @@ private fun StudioHome() {
         object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
-                if (!playing) playingTrackId = null
             }
         }
     }
@@ -227,7 +226,20 @@ private fun StudioHome() {
                     }
                 }
             )
-            StudioTab.PROJECTS -> ProjectsScreen(projects)
+            StudioTab.PROJECTS -> ProjectsScreen(
+                projects = projects,
+                onOpen = { project ->
+                    mode = project.mode
+                    voice = project.vocalStyle
+                    prompt = project.prompt
+                    lyrics = project.lyrics
+                    genre = project.genre
+                    mood = project.mood
+                    tempo = project.tempoBpm.toFloat()
+                    selectedTab = StudioTab.CREATE.name
+                    notice = "Проект открыт для редактирования"
+                }
+            )
             StudioTab.LIBRARY -> LibraryScreen(
                 tracks = tracks,
                 onImport = { importAudio.launch(arrayOf("audio/*")) },
@@ -381,7 +393,10 @@ private fun CreateProjectScreen(
 }
 
 @Composable
-private fun ProjectsScreen(projects: List<ProjectEntity>) {
+private fun ProjectsScreen(
+    projects: List<ProjectEntity>,
+    onOpen: (ProjectEntity) -> Unit
+) {
     if (projects.isEmpty()) {
         EmptyState(
             title = "Пока нет проектов",
@@ -409,6 +424,9 @@ private fun ProjectsScreen(projects: List<ProjectEntity>) {
                             color = Color(0xFF92929E),
                             fontSize = 12.sp
                         )
+                        Button(onClick = { onOpen(project) }) {
+                            Text("Открыть проект")
+                        }
                     }
                 }
             }
