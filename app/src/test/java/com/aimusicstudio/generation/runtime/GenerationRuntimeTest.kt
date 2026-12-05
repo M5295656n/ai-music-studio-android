@@ -4,6 +4,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,8 +58,8 @@ class GenerationRuntimeTest {
 
             val result = coordinator.status.value
             assertTrue(result is GenerationStatus.Succeeded)
-            assertEquals(100, (result as GenerationStatus.Succeeded).audio.durationMs?.let { 100 })
-            scope.coroutineContext[SupervisorJob]?.cancel()
+            assertEquals(1_000L, (result as GenerationStatus.Succeeded).audio.durationMs ?: -1L)
+            scope.cancel()
         } finally {
             audioFile.delete()
         }
@@ -81,6 +82,6 @@ class GenerationRuntimeTest {
 
         assertTrue(coordinator.status.value is GenerationStatus.Failed)
         assertFalse(coordinator.status.value is GenerationStatus.Succeeded)
-        scope.coroutineContext.cancel()
+        scope.cancel()
     }
 }
