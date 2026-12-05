@@ -12,7 +12,7 @@
 - PR #4 объединён в main: commit `0a840b88ea6502f9586a916559002a2c247eb36a`; CI run 54 успешно.
 - PR #5 объединён в main: commit `9bfcf9082a9752a3e9ca3678489aba631099b9c2`; PR CI run 56 и main CI run 57 успешно.
 - PR #6 объединён в main: commit `0fb53713482832f23723095258dc17198b117453`; unit-тесты PersistentGenerationCoordinator прошли, CI run 47543525041 успешно.
-- Текущая работа: instrumented-тест миграции Room 1→2; отдельная проверка выполняется на Android Emulator в GitHub Actions.
+- Текущая работа: PR #7 добавляет instrumented-тест миграции Room 1→2. CI компилирует его без запуска эмулятора; выполнение на Android-устройстве отложено.
 
 ## Требования проекта
 - Android, Kotlin, Jetpack Compose; русский интерфейс и тёмная тема.
