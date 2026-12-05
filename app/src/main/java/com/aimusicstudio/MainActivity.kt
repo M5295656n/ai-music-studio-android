@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.aimusicstudio.core.generation.GenerationMode
 import com.aimusicstudio.core.generation.VocalStyle
 import com.aimusicstudio.data.local.AudioTrackEntity
+import com.aimusicstudio.data.local.GenerationTaskEntity
+import com.aimusicstudio.data.local.GenerationTaskRepository
 import com.aimusicstudio.data.local.ProjectEntity
 import com.aimusicstudio.data.local.StudioDatabase
 import kotlinx.coroutines.Dispatchers
@@ -100,10 +103,12 @@ private enum class StudioTab(val title: String) {
 private fun StudioHome() {
     val context = LocalContext.current
     val dao = remember { StudioDatabase.getInstance(context).studioDao() }
+    val taskRepository = remember(dao) { GenerationTaskRepository(dao) }
     val scope = rememberCoroutineScope()
     val projects by dao.observeProjects().collectAsState(initial = emptyList())
     val tracks by dao.observeAudioTracks().collectAsState(initial = emptyList())
     val history by dao.observeGenerationHistory().collectAsState(initial = emptyList())
+    val generationTasks by taskRepository.observeTasks().collectAsState(initial = emptyList())
 
     var selectedTab by rememberSaveable { mutableStateOf(StudioTab.CREATE.name) }
     var mode by rememberSaveable { mutableStateOf(GenerationMode.SONG.name) }
@@ -114,6 +119,10 @@ private fun StudioHome() {
     var mood by rememberSaveable { mutableStateOf("Вдохновляющее") }
     var tempo by rememberSaveable { mutableStateOf(120f) }
     var notice by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(taskRepository) {
+        runCatching { taskRepository.recoverAfterProcessRestart() }
+            .onFailure { notice = "Не удалось восстановить историю генерации" }
+    }
     var playingTrackId by remember { mutableStateOf<Long?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
@@ -279,7 +288,7 @@ private fun StudioHome() {
                 playingTrackId = playingTrackId,
                 isPlaying = isPlaying
             )
-            StudioTab.HISTORY -> HistoryScreen(historyCount = history.size)
+            StudioTab.HISTORY -> HistoryScreen(historyCount = history.size, tasks = generationTasks)
         }
     }
 }
@@ -555,11 +564,48 @@ private fun LibraryScreen(
 }
 
 @Composable
-private fun HistoryScreen(historyCount: Int) {
-    EmptyState(
-        title = if (historyCount == 0) "История пока пуста" else "Записи истории: $historyCount",
-        description = "История будет содержать реальные задания генерации, их статусы и ссылки на созданные аудиофайлы. Тестовые записи не добавляются."
-    )
+private fun HistoryScreen(historyCount: Int, tasks: List<GenerationTaskEntity>) {
+    if (tasks.isEmpty()) {
+        EmptyState(
+            title = if (historyCount == 0) "История пока пуста" else "Записи истории: $historyCount",
+            description = "Здесь будут отображаться сохранённые задания генерации. Новые демонстрационные записи не создаются."
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(tasks, key = { it.id }) { task ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF242132))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(task.prompt, fontWeight = FontWeight.SemiBold)
+                    Text(task.genre + " • " + task.mood + " • " + task.tempoBpm + " BPM", color = Color(0xFFB8B1C8), fontSize = 12.sp)
+                    Text(if (task.instrumental) "Инструментал" else "Песня • " + task.vocalStyle + " вокал", color = Color(0xFF92929E), fontSize = 12.sp)
+                    Text(generationTaskStatusLabel(task.status), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                    if (task.progressPercent > 0) Text("Последний прогресс: " + task.progressPercent + "%", color = Color(0xFFB8B1C8), fontSize = 12.sp)
+                    task.errorMessage?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
+                    task.outputFilePath?.let { path ->
+                        Text(if (File(path).isFile) "Аудиофайл сохранён" else "Файл результата не найден", color = Color(0xFF92929E), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun generationTaskStatusLabel(status: String): String = when (status) {
+    "QUEUED" -> "В очереди"
+    "PREPARING" -> "Подготовка"
+    "RUNNING" -> "Выполняется"
+    "SUCCEEDED", "COMPLETED" -> "Готово"
+    "FAILED" -> "Ошибка"
+    "CANCELLED" -> "Отменено"
+    "INTERRUPTED" -> "Прервано: приложение было закрыто"
+    else -> "Статус: " + status
 }
 
 @Composable
