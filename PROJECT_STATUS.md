@@ -12,7 +12,8 @@
 - PR #4 объединён в main: commit `0a840b88ea6502f9586a916559002a2c247eb36a`; CI run 54 успешно.
 - PR #5 объединён в main: commit `9bfcf9082a9752a3e9ca3678489aba631099b9c2`; PR CI run 56 и main CI run 57 успешно.
 - PR #6 объединён в main: commit `0fb53713482832f23723095258dc17198b117453`; unit-тесты PersistentGenerationCoordinator прошли, CI run 47543525041 успешно.
-- Текущая работа: PR #7 добавляет instrumented-тест миграции Room 1→2. CI компилирует его без запуска эмулятора; выполнение на Android-устройстве отложено.
+- PR #7 объединён в main: commit `2d8e6c1fd1ecc0b71274878207fc491d47694dfd`; Android CI run #65 (47549179774) успешно. Instrumented-тест миграции Room 1→2 скомпилирован, но не запускался на эмуляторе/устройстве.
+- Последний CI run #65 создал артефакт `ai-music-studio-debug-v1.0.4-code5` (ID 15944114905); это повторная сборка versionCode 5, не новый APK-релиз и не повод повторно передавать её как обновление.
 
 ## Требования проекта
 - Android, Kotlin, Jetpack Compose; русский интерфейс и тёмная тема.
