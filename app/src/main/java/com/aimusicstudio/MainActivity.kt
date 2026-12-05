@@ -3,7 +3,6 @@ package com.aimusicstudio
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,29 +17,39 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aimusicstudio.core.generation.GenerationMode
+import com.aimusicstudio.core.generation.VocalStyle
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val colors = darkColorScheme(
-                primary = Color(0xFFB69CFF),
-                secondary = Color(0xFF80CBC4),
-                background = Color(0xFF101014),
-                surface = Color(0xFF1B1B22)
-            )
-            MaterialTheme(colorScheme = colors) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Color(0xFFB69CFF),
+                    secondary = Color(0xFF80CBC4),
+                    background = Color(0xFF101014),
+                    surface = Color(0xFF1B1B22)
+                )
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -54,28 +63,34 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun StudioHome() {
+    var mode by rememberSaveable { mutableStateOf(GenerationMode.SONG.name) }
+    var voice by rememberSaveable { mutableStateOf(VocalStyle.FEMALE.name) }
+    var prompt by rememberSaveable { mutableStateOf("") }
+    var lyrics by rememberSaveable { mutableStateOf("") }
+    var genre by rememberSaveable { mutableStateOf("Поп") }
+    var mood by rememberSaveable { mutableStateOf("Вдохновляющее") }
+    var tempo by rememberSaveable { mutableStateOf(120f) }
+
+    val isInstrumental = mode == GenerationMode.INSTRUMENTAL.name
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "AI MUSIC STUDIO",
+                "AI MUSIC STUDIO",
                 color = MaterialTheme.colorScheme.primary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
+            Text("Новый музыкальный проект", fontSize = 25.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "Твоя музыкальная студия",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Создавай песни и инструментальную музыку",
+                "Настрой звучание будущей композиции",
                 color = Color(0xFFB7B7C2)
             )
         }
@@ -86,68 +101,138 @@ private fun StudioHome() {
             colors = CardDefaults.cardColors(containerColor = Color(0xFF242132))
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("НОВЫЙ ПРОЕКТ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                Text("Какую музыку создадим?", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Опиши звучание, настроение и идею будущей композиции.",
-                    color = Color(0xFFC5C2D0)
+                Text("ФОРМАТ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !isInstrumental,
+                        onClick = {
+                            mode = GenerationMode.SONG.name
+                            if (voice == VocalStyle.NONE.name) voice = VocalStyle.FEMALE.name
+                        },
+                        label = { Text("Песня с вокалом") }
+                    )
+                    FilterChip(
+                        selected = isInstrumental,
+                        onClick = {
+                            mode = GenerationMode.INSTRUMENTAL.name
+                            voice = VocalStyle.NONE.name
+                        },
+                        label = { Text("Инструментал") }
+                    )
+                }
+
+                if (!isInstrumental) {
+                    Text("ТИП ВОКАЛА", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = voice == VocalStyle.FEMALE.name,
+                            onClick = { voice = VocalStyle.FEMALE.name },
+                            label = { Text("Женский") }
+                        )
+                        FilterChip(
+                            selected = voice == VocalStyle.MALE.name,
+                            onClick = { voice = VocalStyle.MALE.name },
+                            label = { Text("Мужской") }
+                        )
+                    }
+                }
+
+                Text("ОПИСАНИЕ МУЗЫКИ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = { prompt = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 3,
+                    placeholder = {
+                        Text("Например: атмосферная поп-баллада с мягким пианино и мощным припевом")
+                    },
+                    supportingText = { Text("Опиши жанр, инструменты, настроение и звучание") }
                 )
+
+                if (!isInstrumental) {
+                    Text("СВОЙ ТЕКСТ ПЕСНИ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = lyrics,
+                        onValueChange = { lyrics = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 4,
+                        placeholder = { Text("[Куплет]\nВведи слова своей песни...") },
+                        supportingText = { Text("Можно оставить пустым и создать текст по описанию") }
+                    )
+                }
+
+                Text("ЖАНР", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                ChoiceChips(
+                    values = listOf("Поп", "Рок", "Хип-хоп", "Электроника", "Джаз", "Классика"),
+                    selected = genre,
+                    onSelect = { genre = it }
+                )
+
+                Text("НАСТРОЕНИЕ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                ChoiceChips(
+                    values = listOf("Вдохновляющее", "Романтичное", "Грустное", "Энергичное", "Спокойное"),
+                    selected = mood,
+                    onSelect = { mood = it }
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("ТЕМП")
+                    Text("${tempo.roundToInt()} BPM", color = MaterialTheme.colorScheme.primary)
+                }
+                Slider(
+                    value = tempo,
+                    onValueChange = { tempo = it },
+                    valueRange = 60f..180f
+                )
+
                 Button(
                     onClick = { },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = false
+                    enabled = false,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Создать композицию")
                 }
                 Text(
-                    "Генератор будет подключён после проверки бесплатных моделей.",
-                    color = Color(0xFFAAA5B8),
+                    "Форма уже готова. Генерация станет доступна после подключения и проверки настоящего движка.",
+                    color = Color(0xFFB8B1C8),
                     fontSize = 12.sp
                 )
             }
         }
 
-        Text("ТВОЯ СТУДИЯ", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioTile("🎤", "Песни", "Вокал и текст", Modifier.weight(1f))
-            StudioTile("🎹", "Инструментал", "Музыка без вокала", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioTile("📚", "Библиотека", "Твои проекты", Modifier.weight(1f))
-            StudioTile("🎚️", "Настройки", "Жанр и звучание", Modifier.weight(1f))
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
+        Text("БИБЛИОТЕКА И ИСТОРИЯ", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
         Text(
-            "Стартовая версия интерфейса. Генерация пока не подключена.",
-            color = Color(0xFF858590),
-            fontSize = 12.sp
+            "Следующий этап — сохранение проектов, список готовых композиций и история генераций.",
+            color = Color(0xFF92929E),
+            fontSize = 13.sp
         )
+        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun StudioTile(
-    emoji: String,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier
+private fun ChoiceChips(
+    values: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
 ) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B1B22))
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Text(emoji, fontSize = 24.sp)
-            Text(title, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Color(0xFF9D9DA8), fontSize = 11.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        values.chunked(3).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                line.forEach { value ->
+                    FilterChip(
+                        selected = selected == value,
+                        onClick = { onSelect(value) },
+                        label = { Text(value) }
+                    )
+                }
+            }
         }
     }
 }
