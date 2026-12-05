@@ -19,6 +19,18 @@ class GenerationRequestValidatorTest {
     }
 
     @Test
+    fun songCanBeGeneratedFromUserLyricsWithoutDescription() {
+        val request = GenerationRequest(
+            prompt = "",
+            mode = GenerationMode.SONG,
+            vocalStyle = VocalStyle.FEMALE,
+            lyrics = "[Verse]\\nМой собственный текст песни"
+        )
+
+        assertTrue(GenerationRequestValidator.validate(request).isEmpty())
+    }
+
+    @Test
     fun instrumentalRequestRequiresNoVoice() {
         val request = GenerationRequest(
             prompt = "Спокойная фортепианная музыка",
