@@ -117,6 +117,14 @@ jobs:
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
+      - name: Run Room migration instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: gradle --no-daemon connectedDebugAndroidTest
+
       - name: Upload signed debug APK
         if: env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
