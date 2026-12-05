@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.aimusicstudio.core.generation.GenerationMode
 import com.aimusicstudio.core.generation.VocalStyle
 import com.aimusicstudio.data.local.AudioTrackEntity
+import com.aimusicstudio.data.local.GenerationTaskEntity
+import com.aimusicstudio.data.local.GenerationTaskRepository
 import com.aimusicstudio.data.local.ProjectEntity
 import com.aimusicstudio.data.local.StudioDatabase
 import kotlinx.coroutines.Dispatchers
@@ -100,10 +103,12 @@ private enum class StudioTab(val title: String) {
 private fun StudioHome() {
     val context = LocalContext.current
     val dao = remember { StudioDatabase.getInstance(context).studioDao() }
+    val taskRepository = remember(dao) { GenerationTaskRepository(dao) }
     val scope = rememberCoroutineScope()
     val projects by dao.observeProjects().collectAsState(initial = emptyList())
     val tracks by dao.observeAudioTracks().collectAsState(initial = emptyList())
     val history by dao.observeGenerationHistory().collectAsState(initial = emptyList())
+    val generationTasks by taskRepository.observeTasks().collectAsState(initial = emptyList())
 
     var selectedTab by rememberSaveable { mutableStateOf(StudioTab.CREATE.name) }
     var mode by rememberSaveable { mutableStateOf(GenerationMode.SONG.name) }
@@ -114,6 +119,10 @@ private fun StudioHome() {
     var mood by rememberSaveable { mutableStateOf("Вдохновляющее") }
     var tempo by rememberSaveable { mutableStateOf(120f) }
     var notice by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(taskRepository) {
+        runCatching { taskRepository.recoverAfterProcessRestart() }
+            .onFailure { notice = "Не удалось восстановить историю генерации" }
+    }
     var playingTrackId by remember { mutableStateOf<Long?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
@@ -279,7 +288,7 @@ private fun StudioHome() {
                 playingTrackId = playingTrackId,
                 isPlaying = isPlaying
             )
-            StudioTab.HISTORY -> HistoryScreen(historyCount = history.size)
+            StudioTab.HISTORY -> HistoryScreen(historyCount = history.size, tasks = generationTasks)
         }
     }
 }
