@@ -28,16 +28,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Prepare Android signing directory
-        run: mkdir -p ~/.android
-
-      - name: Restore persistent Android debug signing key
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.android/debug.keystore
-            ~/.android/debug.keystore.sha256
-          key: ai-music-studio-debug-signing-v1
+      - name: Prepare stable APK signing key
+        id: signing
+        shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.AI_MUSIC_STUDIO_SIGNING_KEY_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.AI_MUSIC_STUDIO_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY_BASE64" ] || [ -z "$SIGNING_KEYSTORE_PASSWORD" ]; then
+            echo "Signing secrets are not configured. Build/tests may run, but no APK will be published."
+            echo "SIGNING_READY=false" >> "$GITHUB_ENV"
+          else
+            SIGNING_DIR="$RUNNER_TEMP/ai-music-studio-signing"
+            mkdir -p "$SIGNING_DIR"
+            KEYSTORE="$SIGNING_DIR/ai-music-studio-debug.jks"
+            printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$KEYSTORE"
+            test -s "$KEYSTORE"
+            echo "AI_MUSIC_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEYSTORE_PASSWORD=$SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEY_ALIAS=ai-music-studio" >> "$GITHUB_ENV"
+            echo "AI_MUSIC_KEY_PASSWORD=$SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "SIGNING_READY=true" >> "$GITHUB_ENV"
+            echo "Stable signing key prepared from repository secrets."
+          fi
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -81,7 +94,8 @@ jobs:
           echo "APK versionCode: $ACTUAL"
           test "$ACTUAL" = "$EXPECTED"
 
-      - name: Verify persistent debug signing certificate
+      - name: Verify stable debug signing certificate
+        if: env.SIGNING_READY == 'true'
         shell: bash
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
@@ -92,26 +106,19 @@ jobs:
           fi
           CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$CERT_OUTPUT"
-          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}')
-          if [ -z "$FINGERPRINT" ]; then
-            echo "Could not read APK signing certificate fingerprint"
+          FINGERPRINT=$(echo "$CERT_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          EXPECTED="fc26507e33e3b007d06da57f53810ab56e6e27c8de178f89d291c55509fdc6ce"
+          if [ "$FINGERPRINT" != "$EXPECTED" ]; then
+            echo "APK signing certificate does not match the pinned project key."
             exit 1
           fi
-          if [ -f "$HOME/.android/debug.keystore.sha256" ]; then
-            EXPECTED=$(cat "$HOME/.android/debug.keystore.sha256")
-            if [ "$FINGERPRINT" != "$EXPECTED" ]; then
-              echo "Debug signing certificate changed unexpectedly"
-              exit 1
-            fi
-          else
-            echo "$FINGERPRINT" > "$HOME/.android/debug.keystore.sha256"
-            echo "Initialized persistent debug signing certificate fingerprint"
-          fi
+          echo "Stable APK signing certificate verified."
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Upload debug APK
+        if: env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ai-music-studio-debug-apk

@@ -5,7 +5,23 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
+val stableDebugKeystorePath = System.getenv("AI_MUSIC_KEYSTORE_PATH")
+val stableDebugKeystorePassword = System.getenv("AI_MUSIC_KEYSTORE_PASSWORD")
+val stableDebugKeyAlias = System.getenv("AI_MUSIC_KEY_ALIAS")
+val stableDebugKeyPassword = System.getenv("AI_MUSIC_KEY_PASSWORD")
+
 android {
+    signingConfigs {
+        if (!stableDebugKeystorePath.isNullOrBlank()) {
+            create("stableDebug") {
+                storeFile = file(stableDebugKeystorePath)
+                storePassword = stableDebugKeystorePassword
+                keyAlias = stableDebugKeyAlias
+                keyPassword = stableDebugKeyPassword
+            }
+        }
+    }
+
     namespace = "com.aimusicstudio"
     compileSdk = 35
 
@@ -13,8 +29,8 @@ android {
         applicationId = "com.aimusicstudio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -23,6 +39,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            if (!stableDebugKeystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stableDebug")
+            }
         }
         release {
             isMinifyEnabled = false
