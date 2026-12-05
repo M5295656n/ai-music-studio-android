@@ -2,7 +2,9 @@ package com.aimusicstudio.core.generation
 
 object GenerationRequestValidator {
     fun validate(request: GenerationRequest): List<String> = buildList {
-        if (request.prompt.isBlank()) add("Опиши будущую композицию.")
+        if (request.prompt.isBlank() && request.lyrics.isNullOrBlank()) {
+            add("Добавь описание музыки или текст песни.")
+        }
         if (request.durationSeconds !in 10..600) {
             add("Длительность должна быть от 10 до 600 секунд.")
         }
