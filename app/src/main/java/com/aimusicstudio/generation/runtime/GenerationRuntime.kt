@@ -73,12 +73,13 @@ class GenerationCoordinator(
 
     private var activeJob: Job? = null
 
-    fun start(request: GenerationRequest): String {
+    fun start(request: GenerationRequest, taskId: String = UUID.randomUUID().toString()): String {
         request.validationError()?.let { throw IllegalArgumentException(it) }
 
         synchronized(lock) {
             check(activeJob?.isActive != true) { "Генерация уже выполняется" }
-            val id = UUID.randomUUID().toString()
+            require(taskId.isNotBlank()) { "Идентификатор задачи не может быть пустым" }
+            val id = taskId
             mutableStatus.value = GenerationStatus.Queued(id)
             activeJob = scope.launch {
                 mutableStatus.value = GenerationStatus.Running(id, 0)
