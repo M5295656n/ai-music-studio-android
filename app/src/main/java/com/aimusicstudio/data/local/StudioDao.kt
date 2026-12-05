@@ -31,4 +31,25 @@ interface StudioDao {
 
     @Query("SELECT * FROM generation_history ORDER BY updatedAt DESC")
     fun observeGenerationHistory(): Flow<List<GenerationHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveGenerationTask(task: GenerationTaskEntity)
+
+    @Query("SELECT * FROM generation_tasks ORDER BY updatedAt DESC")
+    fun observeGenerationTasks(): Flow<List<GenerationTaskEntity>>
+
+    @Query("SELECT * FROM generation_tasks WHERE id = :taskId LIMIT 1")
+    suspend fun getGenerationTask(taskId: String): GenerationTaskEntity?
+
+    @Query("""
+        UPDATE generation_tasks
+        SET status = 'INTERRUPTED',
+            errorMessage = :errorMessage,
+            updatedAt = :updatedAt
+        WHERE status IN ('QUEUED', 'RUNNING', 'PREPARING')
+    """)
+    suspend fun markInterruptedGenerationTasks(
+        updatedAt: Long,
+        errorMessage: String
+    ): Int
 }
