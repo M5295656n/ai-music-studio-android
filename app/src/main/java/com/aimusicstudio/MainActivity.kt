@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -238,6 +240,12 @@ private fun StudioHome() {
                     tempo = project.tempoBpm.toFloat()
                     selectedTab = StudioTab.CREATE.name
                     notice = "Проект открыт для редактирования"
+                },
+                onDelete = { project ->
+                    scope.launch {
+                        dao.deleteProject(project.id)
+                        notice = "Проект удалён"
+                    }
                 }
             )
             StudioTab.LIBRARY -> LibraryScreen(
@@ -251,6 +259,21 @@ private fun StudioHome() {
                         player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(track.filePath))))
                         player.prepare()
                         player.play()
+                    }
+                },
+                onDelete = { track ->
+                    scope.launch {
+                        if (playingTrackId == track.id) {
+                            player.stop()
+                            player.clearMediaItems()
+                            playingTrackId = null
+                            isPlaying = false
+                        }
+                        dao.deleteAudioTrack(track.id)
+                        withContext(Dispatchers.IO) {
+                            File(track.filePath).delete()
+                        }
+                        notice = "Аудиофайл удалён из библиотеки"
                     }
                 },
                 playingTrackId = playingTrackId,
@@ -395,8 +418,10 @@ private fun CreateProjectScreen(
 @Composable
 private fun ProjectsScreen(
     projects: List<ProjectEntity>,
-    onOpen: (ProjectEntity) -> Unit
+    onOpen: (ProjectEntity) -> Unit,
+    onDelete: (ProjectEntity) -> Unit
 ) {
+    var projectToDelete by remember { mutableStateOf<ProjectEntity?>(null) }
     if (projects.isEmpty()) {
         EmptyState(
             title = "Пока нет проектов",
@@ -424,13 +449,34 @@ private fun ProjectsScreen(
                             color = Color(0xFF92929E),
                             fontSize = 12.sp
                         )
-                        Button(onClick = { onOpen(project) }) {
-                            Text("Открыть проект")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { onOpen(project) }) {
+                                Text("Открыть")
+                            }
+                            TextButton(onClick = { projectToDelete = project }) {
+                                Text("Удалить", color = Color(0xFFFF8A80))
+                            }
                         }
                     }
                 }
             }
         }
+    }
+    projectToDelete?.let { project ->
+        AlertDialog(
+            onDismissRequest = { projectToDelete = null },
+            title = { Text("Удалить проект?") },
+            text = { Text("Проект «${project.title}» будет удалён с устройства.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(project)
+                    projectToDelete = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { projectToDelete = null }) { Text("Отмена") }
+            }
+        )
     }
 }
 
@@ -439,9 +485,11 @@ private fun LibraryScreen(
     tracks: List<AudioTrackEntity>,
     onImport: () -> Unit,
     onPlay: (AudioTrackEntity) -> Unit,
+    onDelete: (AudioTrackEntity) -> Unit,
     playingTrackId: Long?,
     isPlaying: Boolean
 ) {
+    var trackToDelete by remember { mutableStateOf<AudioTrackEntity?>(null) }
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -474,14 +522,35 @@ private fun LibraryScreen(
                                 Text(track.title, fontWeight = FontWeight.SemiBold)
                                 Text(formatDuration(track.durationMillis), color = Color(0xFF92929E), fontSize = 12.sp)
                             }
-                            Button(onClick = { onPlay(track) }) {
-                                Text(if (playingTrackId == track.id && isPlaying) "Пауза" else "Играть")
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Button(onClick = { onPlay(track) }) {
+                                    Text(if (playingTrackId == track.id && isPlaying) "Пауза" else "Играть")
+                                }
+                                TextButton(onClick = { trackToDelete = track }) {
+                                    Text("Удалить", color = Color(0xFFFF8A80))
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+    trackToDelete?.let { track ->
+        AlertDialog(
+            onDismissRequest = { trackToDelete = null },
+            title = { Text("Удалить аудиофайл?") },
+            text = { Text("«${track.title}» будет удалён из библиотеки и из памяти приложения.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(track)
+                    trackToDelete = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { trackToDelete = null }) { Text("Отмена") }
+            }
+        )
     }
 }
 
