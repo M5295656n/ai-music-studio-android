@@ -70,10 +70,16 @@ jobs:
       - name: Verify release version
         shell: bash
         run: |
+          set -euo pipefail
           VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          VERSION_NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
           test -n "$VERSION_CODE"
+          test -n "$VERSION_NAME"
           test "$VERSION_CODE" -ge 1
+          echo "Configured versionName: $VERSION_NAME"
           echo "Configured versionCode: $VERSION_CODE"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
@@ -86,7 +92,7 @@ jobs:
           ANALYZER=$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -1)
           test -f "$APK"
           test -n "$ANALYZER"
-          EXPECTED=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          EXPECTED="$VERSION_CODE"
           ACTUAL=$("$ANALYZER" manifest version-code "$APK")
           echo "Expected versionCode: $EXPECTED"
           echo "APK versionCode: $ACTUAL"
@@ -115,7 +121,7 @@ jobs:
         if: env.SIGNING_READY == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ai-music-studio-debug-v1.0.4-code5
+          name: ai-music-studio-debug-v${{ env.VERSION_NAME }}-code${{ env.VERSION_CODE }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
