@@ -1,7 +1,7 @@
 package com.aimusicstudio.generation.runtime
 
 import com.aimusicstudio.data.local.GenerationTaskEntity
-import com.aimusicstudio.data.local.GenerationTaskRepository
+import com.aimusicstudio.data.local.GenerationTaskStore
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
@@ -14,12 +14,12 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Persists a task before handing it to the engine coordinator, then mirrors
- * every state/progress update into Room. Recovery remains the repository's
- * responsibility; this class does not pretend an interrupted model job resumed.
+ * every state/progress update into durable storage. Recovery remains the
+ * store's responsibility; interrupted jobs are never reported as resumed.
  */
 class PersistentGenerationCoordinator(
     private val coordinator: GenerationCoordinator,
-    private val repository: GenerationTaskRepository,
+    private val repository: GenerationTaskStore,
     private val scope: CoroutineScope
 ) {
     private val startMutex = Mutex()
