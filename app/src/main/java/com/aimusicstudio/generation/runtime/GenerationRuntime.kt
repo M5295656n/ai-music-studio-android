@@ -5,7 +5,6 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,7 +105,12 @@ class GenerationCoordinator(
                 } catch (cancelled: CancellationException) {
                     synchronized(lock) {
                         val current = mutableStatus.value
-                        if ((current is GenerationStatus.Running || current is GenerationStatus.Queued) && current.id == id) {
+                        val currentId = when (current) {
+                            is GenerationStatus.Running -> current.id
+                            is GenerationStatus.Queued -> current.id
+                            else -> null
+                        }
+                        if (currentId == id) {
                             mutableStatus.value = GenerationStatus.Cancelled(id)
                         }
                         if (activeJob?.isActive != true) activeJob = null
