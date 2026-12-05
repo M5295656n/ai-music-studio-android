@@ -7,7 +7,7 @@ object GenerationRequestValidator {
             add("Длительность должна быть от 10 до 600 секунд.")
         }
         request.tempoBpm?.let {
-            if (it !in 40..240) add("Темп должен быть от 40 до 240 BPM.")
+            if (it !in 30..300) add("Темп должен быть от 30 до 300 BPM.")
         }
         if (request.mode == GenerationMode.INSTRUMENTAL &&
             request.vocalStyle != VocalStyle.NONE
